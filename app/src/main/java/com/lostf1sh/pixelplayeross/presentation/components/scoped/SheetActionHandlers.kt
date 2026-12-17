@@ -128,7 +128,7 @@ internal fun rememberSheetActionHandlers(
         }
     }
 
-    val onNavigateToEqualizer = remember(scope, navController) {
+    val onNavigateToEqualizer: () -> Unit = remember(scope, navController) {
         {
             scope.launch {
                 sheetMotionControllerState.value.snapCollapsed(sheetCollapsedTargetYState.value)
