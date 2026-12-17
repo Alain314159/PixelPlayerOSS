@@ -70,7 +70,7 @@ jobs:
       - name: Set up throwaway CI keystore
         if: matrix.keystore
         run: |
-                    KEYSTORE_PASSWORD="ci-throwaway-$(date +%s)"
+          KEYSTORE_PASSWORD="ci-throwaway-password"
           keytool -genkey -v -keystore pixelplayeross-ci.jks -alias pixelplayeross-ci-key -keyalg RSA -keysize 4096 -validity 10000 \
             -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" \
             -dname "CN=PixelPlayerOSS CI Throwaway, OU=Dev, O=PixelPlayerOSS, L=World, S=World, C=US"
