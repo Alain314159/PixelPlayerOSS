@@ -1,0 +1,85 @@
+name: Verify (fork only)
+
+# Fork-only verification: unit tests + lint + debug build, in parallel jobs.
+# Lives only on verify/* branches in the fork, never in upstream PRs.
+# Speed: gradle/actions/setup-gradle caches the Gradle User Home (wrapper,
+# dependencies, build cache) across runs; the three checks run as parallel
+# matrix jobs with fail-fast, so a red unit-test job cancels the rest instead
+# of waiting for a serial pipeline. The project already enables
+# configuration-cache, parallel execution and a 4G heap in gradle.properties;
+# the flags below just make that explicit and immune to property changes.
+on:
+  push:
+    branches:
+      - "verify/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_FLAGS: --configuration-cache --parallel
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # Lint is report-only (see below); the other jobs gate the run.
+    continue-on-error: ${{ matrix.report-only }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: Unit tests
+            report-only: false
+            keystore: false
+            run: ./gradlew :app:testDebugUnitTest $GRADLE_FLAGS
+          # Upstream main currently reports ~1847 pre-existing lint errors
+          # (mostly MissingTranslation), so lint is a report here, not a
+          # gate. Check the lint log for new errors in changed files before
+          # opening a PR.
+          - name: Lint (report only)
+            report-only: true
+            keystore: false
+            run: ./gradlew :app:lintDebug $GRADLE_FLAGS
+          - name: Debug build
+            report-only: false
+            keystore: true
+            run: |
+              ./gradlew :app:assembleDebug -Ppixelplayer.enableAbiSplits=false $GRADLE_FLAGS
+              ./gradlew :app:compileDebugAndroidTestKotlin $GRADLE_FLAGS
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v6.2.0
+        with:
+          cache-read-only: false
+
+      - name: Set up throwaway CI keystore
+        if: matrix.keystore
+        run: |
+          KEYSTORE_PASSWORD="ci-throwaway-password"
+          keytool -genkey -v -keystore pixelplayeross-ci.jks -alias pixelplayeross-ci-key -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" \
+            -dname "CN=PixelPlayerOSS CI Throwaway, OU=Dev, O=PixelPlayerOSS, L=World, S=World, C=US"
+          {
+            echo "storeFile=pixelplayeross-ci.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=pixelplayeross-ci-key"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > keystore.properties
+
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
