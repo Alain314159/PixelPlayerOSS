@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
  * in InputManagerEventInjectionStrategy, verified in CI run 50095333483), no emulator or device.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [37])
+@Config(sdk = [36])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeletePlaylistsConfirmationDialogRobolectricTest {
 
